@@ -3,6 +3,7 @@
 import os
 import shutil
 import pandas as pd
+from backend.db_operaciones.datos_academicos import dic_etiquetas_hojas
 
 def backup_principal(ruta_base_activa):
     """Genera una copia de seguridad antes de modificar la base de datos."""
@@ -139,10 +140,15 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
             if col_contrato_ext and col_contrato_ext in df_ext.columns:
                 contrato_evaluar = str(row_ext[col_contrato_ext]).strip().upper()
                 if contrato_evaluar not in ["", "NAN", "NONE", "NAT"]:
-                    if select_hoja_principal == "EXCELENCIA" and "-BEA-" not in contrato_evaluar:
-                        continue 
-                    if select_hoja_principal == "VULNERABILIDAD" and "-VUL-" not in contrato_evaluar:
-                        continue 
+                    # Variable que almacena el nombre de la hoja destino normalizado en mayúsculas
+                    hoja_normalizada = str(select_hoja_principal).strip().upper()
+
+                    # Variable que obtiene la etiqueta esperada (-BEA-, -VUL- o -DIS-) según la hoja destino
+                    filtro_etiqueta = dic_etiquetas_hojas.get(hoja_normalizada)
+
+                    # Bloqueo global de fila: descarta el registro si el contrato no contiene la etiqueta de la hoja
+                    if filtro_etiqueta and filtro_etiqueta not in contrato_evaluar:
+                        continue
                 
             mascara = df_principal["CEDULA"].astype(str).str.strip().str.upper() == cedula_ext_val.strip().upper()
             coincidencias = df_principal[mascara]

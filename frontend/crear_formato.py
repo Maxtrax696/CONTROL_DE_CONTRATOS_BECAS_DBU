@@ -3,6 +3,7 @@
 import streamlit as st
 import pandas as pd
 from backend.db_operaciones.crear_archivo_xlsx import fun_crear_plantilla
+from backend.db_operaciones.datos_academicos import dic_etiquetas_hojas
 import time
 
 def renderizar_creador_archivos():
@@ -20,7 +21,8 @@ def renderizar_creador_archivos():
         "REQUERIMIENTO_DBU", "APROBACION_VICERECTORADO","OBSERVACIONES"
     ]
     
-    lista_hojas_pred = ["EXCELENCIA", "VULNERABILIDAD"]
+    # Lista de hojas predeterminadas extraída dinámicamente de las llaves del diccionario del backend
+    lista_hojas_pred = list(dic_etiquetas_hojas.keys())
     
     input_nombre_archivo = st.text_input("Nombre del nuevo archivo (ej. BECARIOS_2026):")
     
@@ -131,18 +133,7 @@ def renderizar_creador_archivos():
             if status_creacion:
                 st.success(mensaje)
                 ruta_salida = f"data/{input_nombre_archivo.strip()}.xlsx" if not input_nombre_archivo.endswith('.xlsx') else f"data/{input_nombre_archivo.strip()}"
-                try:
-                    with open(ruta_salida, "rb") as file:
-                        bytes_archivo = file.read()
-                        st.download_button(
-                            label="📥 Descargar Plantilla",
-                            data=bytes_archivo,
-                            file_name=ruta_salida.split("/")[-1],
-                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                        )
-                except Exception as e:
-                    st.error(f"Error al generar botón de descarga: {str(e)}")
-                
+                                
                 # Pausa y limpieza de interfaz
                 time.sleep(4)  # Pausa de 4 segundos antes de recargar la página
                 st.rerun()

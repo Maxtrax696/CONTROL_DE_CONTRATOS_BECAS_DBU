@@ -1,16 +1,23 @@
 # backend/validaciones/autoasignar_cont.py
 
 import pandas as pd
+import re
 from backend.db_operaciones.lector_excel import leer_base_datos
+from backend.db_operaciones.datos_academicos import dic_etiquetas_hojas, dic_carrera, dic_bancos
 
 def obtener_nuevo_contrato(dir_db_activa, select_hoja, periodo_extraido):
-    import pandas as pd
-    from backend.db_operaciones.lector_excel import leer_base_datos
     
     frame_principal = leer_base_datos(dir_db_activa, select_hoja)
     
-    # Definición de la etiqueta según la hoja seleccionada
-    etiqueta = "-BEA-" if str(select_hoja).strip().upper() == "EXCELENCIA" else "-VUL-"
+    # Variable que almacena el nombre de la hoja normalizado en mayúsculas y sin espacios
+    hoja_normalizada = str(select_hoja).strip().upper()
+
+        # Variable que almacena la etiqueta correspondiente extraída del diccionario centralizado
+    etiqueta = dic_etiquetas_hojas.get(hoja_normalizada)
+
+        # Validación estricta para impedir la asignación si la hoja no está registrada en el diccionario
+    if not etiqueta:
+        return False, f"La hoja '{select_hoja}' no tiene una etiqueta configurada en Dic_etiquetas_hojas."
     
     # Construcción del patrón base combinando los años y la etiqueta (ej: "2024-2025-BEA-")
     patron_periodo = f"{periodo_extraido}{etiqueta}"
@@ -51,11 +58,18 @@ def obtener_nuevo_contrato(dir_db_activa, select_hoja, periodo_extraido):
 
 def autoasignacion_contratos_vacios(dir_db_activa, select_hoja):
     try:
-        import pandas as pd
-        import re
         
         frame_principal = pd.read_excel(dir_db_activa, sheet_name=select_hoja)
-        etiqueta = "-BEA-" if str(select_hoja).strip().upper() == "EXCELENCIA" else "-VUL-"
+        
+        # Variable que almacena el nombre de la hoja normalizado en mayúsculas y sin espacios
+        hoja_normalizada = str(select_hoja).strip().upper()
+
+        # Variable que obtiene dinámicamente la etiqueta desde el diccionario centralizado
+        etiqueta = dic_etiquetas_hojas.get(hoja_normalizada)
+
+        # Validación estricta para abortar la asignación si la hoja no existe en el diccionario
+        if not etiqueta:
+            return False, f"La hoja '{select_hoja}' no tiene una etiqueta configurada en dic_etiquetas_hojas."
         
         if 'NUM_CONTRATO' not in frame_principal.columns or 'PERIODO' not in frame_principal.columns:
             return False, "Faltan las columnas NUM_CONTRATO o PERIODO."
@@ -131,8 +145,6 @@ def autoasignacion_codigos_diccionarios(dir_db_activa, select_hoja):
     que posean la información matriz pero tengan el código vacío.
     """
     try:
-        import pandas as pd
-        from backend.db_operaciones.datos_academicos import dic_carrera, dic_bancos
         
         frame_principal = pd.read_excel(dir_db_activa, sheet_name=select_hoja)
         

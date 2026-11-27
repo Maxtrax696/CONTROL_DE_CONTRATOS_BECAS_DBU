@@ -130,7 +130,7 @@ def renderizar_formulario_ag():
         # Contenedor 4: Becas
         cont_becas_ot = st.expander("Becas y Ayudas", expanded=False)
         with cont_becas_ot:
-            columnas_becas = ["BECAS UCE", "BECAS SENECYT", "BECAS MUNICIPIO", "HCU", "CORO", "FINANCIERO", "No BECARIO"]
+            columnas_becas = ["BECAS UCE", "BECAS SENECYT", "BECAS MUNICIPIO", "HCU", "CORO", "FINANCIERO"]
             for col in columnas_becas:
                 dic_temp[col] = st.text_input(f"Ingrese {col}:")
 

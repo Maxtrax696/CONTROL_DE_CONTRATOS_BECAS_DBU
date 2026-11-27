@@ -102,6 +102,13 @@ dic_carrera = {
     "MEDICINA VETERINARIA Y ZOOTECNIA": "07499"
 }
 
+# Diccionario estático de mapeo que asocia el nombre oficial de cada hoja con su etiqueta de contrato
+dic_etiquetas_hojas = {
+    "EXCELENCIA": "-BEA-",
+    "VULNERABILIDAD": "-VUL-",
+    "DISCAPACIDAD": "-DIS-"
+}
+
 dic_bancos = {
     "BANCO AMAZONAS": "1002",
     "BANCO DEL AUSTRO": "1004",
