@@ -251,7 +251,7 @@ def renderizar_formulario_ed():
             columnas_acad = [
                 "APROBADAS", "REPROBADAS", "CONVALIDADAS", "TOMADAS", "APROBADOS", "REPROBADOS", 
                 "CONVALIDADOS", "TOMADOS", "* MATRICULADOS", "* PERIODO", "CARRERA_1", 
-                "GENERAL", "ACADEMICO", "* < 30%", "DEFINITIVA", "* >= 60%", "TEMPORAL"
+                "PROMEDIO", "ACADEMICO", "* < 30%", "DEFINITIVA", "* >= 60%", "TEMPORAL"
             ]
             for col in columnas_acad:
                 dic_contrato_editar[col] = st.text_input(f"{col}:", value=get_val(col))
