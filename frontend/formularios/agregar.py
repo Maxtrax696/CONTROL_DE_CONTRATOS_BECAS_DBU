@@ -3,7 +3,7 @@
 import streamlit as st
 from backend.db_operaciones.lector_excel import obtener_hojas
 from backend.db_operaciones.escritura_excel import fn_guardar_nuevo_registro
-from backend.validaciones.validacion_ci import validar_cedula
+from backend.validaciones.validacion_ci import validar_IDENTIFICACION
 from backend.validaciones.autoasignar_cont import obtener_nuevo_contrato
 from backend.db_operaciones.datos_academicos import dic_facultad, dic_carrera, dic_bancos
 import time
@@ -16,9 +16,13 @@ def confirmacion_emg_agregar(dir_db_activa, dic_temp, select_hoja, ingreso_ci, p
     if boton_confirmacion_ag:
         txt_estado_proceso = "ejecución en proceso, espere"
         with st.spinner(txt_estado_proceso):
-            validez_ci = validar_cedula(ingreso_ci)
+            # Extracción del tipo de documento seleccionado para enviarlo al validador del backend
+            tipo_identificacion = dic_temp.get("TIPO_IDENTIFICACION", "CÉDULA")
+
+            # Validación condicional según CÉDULA o PASAPORTE
+            validez_ci = validar_IDENTIFICACION(ingreso_ci, tipo_identificacion)
             if not validez_ci:
-                st.error("Error: Cédula inválida. Cierre esta ventana y corrija el dato.")
+                st.error(f"Error: {tipo_identificacion} inválida. Cierre esta ventana y corrija el dato.")
             else:
                 # Envío del periodo extraído al algoritmo de asignación
                 asignacion_contrato = obtener_nuevo_contrato(dir_db_activa, select_hoja, periodo_extraido)
@@ -47,7 +51,9 @@ def renderizar_formulario_ag():
         return
         
     select_hoja = st.selectbox("Seleccione la hoja de destino:", options=nombre_hojas)
-    
+
+    lista_opciones_origen = ["NACIONAL", "EXTRANJERO"]
+    lista_opciones_identificacion =["CÉDULA", "PASAPORTE"]
     lista_opciones_genero = ["","MUJER", "HOMBRE"]
     lista_opciones_etnia = ["","MESTIZO", "OTRO", "INDIGENA", "MULATO", "BLANCO"]
     lista_opciones_discapacidad = ["", "NO", "SI"]
@@ -84,8 +90,12 @@ def renderizar_formulario_ag():
         # Contenedor 2: Datos Personales
         cont_datos_per = st.expander("Datos Personales", expanded=False)
         with cont_datos_per:
-            ingreso_ci = st.text_input("Ingrese CEDULA (10 dígitos numéricos):")
-            dic_temp["CEDULA"] = ingreso_ci
+            dic_temp["ORIGEN"] = st.selectbox("Seleccione ORIGEN:", options=lista_opciones_origen)
+            # Selector de tipo de identificación con el nombre de variable corregido
+            dic_temp["TIPO_IDENTIFICACION"] = st.selectbox("Seleccione TIPO DE IDENTIFICACIÓN:", options=lista_opciones_identificacion)
+            # Captura de cédula o pasaporte
+            ingreso_ci = st.text_input("Ingrese IDENTIFICACION:")
+            dic_temp["IDENTIFICACION"] = ingreso_ci
             dic_temp["NOMBRE"] = st.text_input("Ingrese NOMBRE:")
             dic_temp["CORREO"] = st.text_input("Ingrese CORREO:")
             dic_temp["CELULAR"] = st.text_input("Ingrese CELULAR:")
@@ -156,6 +166,8 @@ def renderizar_formulario_ag():
         # Contenedor 6: Requerimientos Institucionales
         cont_requerimientos = st.expander("Requerimientos y Grupos", expanded=False)
         with cont_requerimientos:
+            # Campo numérico opcional para el monto/valor; permanece vacío si no se ingresa dato
+            dic_temp["VALOR"] = st.text_input("Ingrese VALOR (Solo números, opcional):")
             dic_temp["GRUPO"] = st.text_input("Ingrese GRUPO (Solo números):")
             dic_temp["REQUERIMIENTO_DBU"] = st.text_input("Ingrese REQUERIMIENTO_DBU:")
             dic_temp["APROBACION_VICERECTORADO"] = st.text_input("Ingrese APROBACION_VICERECTORADO:")

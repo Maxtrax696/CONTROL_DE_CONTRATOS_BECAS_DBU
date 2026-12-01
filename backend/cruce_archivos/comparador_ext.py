@@ -61,20 +61,30 @@ def fn_verificar_dupicados_ext(archivo_cargado, col_unica_ext, select_hoja_ext_d
         return False, f"Error técnico durante el análisis: {str(e)}", ""
 
 
-def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, select_hoja_cruce_ext, cedula_ext, dic_map_cruce):
-    # Sub-función con inyección de carácter invisible (\u200b) para bloqueo estricto de autoconversión
-    def _formatear_cedula(val):
+def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, select_hoja_cruce_ext, IDENTIFICACION_ext, dic_map_cruce):
+    # Subfunción que normaliza identificaciones protegiendo ceros iniciales en cédulas y preservando pasaportes
+    def _formatear_IDENTIFICACION(val):
+        # Retorno vacío ante valores nulos de Pandas
         if pd.isna(val):
             return ""
+
+        # Variable con el valor normalizado a texto en mayúsculas y sin espacios laterales
         s_val = str(val).strip().upper()
+
+        # Descarte de representaciones textuales de valores vacíos o nulos
         if s_val in ["", "NAN", "NONE", "NAT", "<NA>", "NULL"]:
             return ""
+
+        # Eliminación de sufijo decimal residual generado por lecturas numéricas de Excel
         if s_val.endswith(".0"):
             s_val = s_val[:-2]
-        s_val = s_val.split(".")[0]
-        # Inyección del zero-width space para forzar formato de texto en Excel
-        return f"\u200b{s_val.zfill(10)}"
 
+        # Aplicación de relleno a 10 dígitos y carácter invisible (\u200b) únicamente para valores estrictamente numéricos (cédulas)
+        if s_val.isdigit():
+            return f"\u200b{s_val.zfill(10)}"
+
+        # Retorno íntegro sin relleno de ceros para códigos alfanuméricos (pasaportes)
+        return s_val
     try:
         status_backup, _ = backup_principal(dir_db_activa)
         if not status_backup:
@@ -95,16 +105,16 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
                 except Exception:
                     df_ext = pd.read_html(file_cruce_ext)[0].astype(str).fillna("")
                     
-        if "CEDULA" in df_principal.columns:
-            df_principal["CEDULA"] = df_principal["CEDULA"].apply(lambda x: str(x).replace('\u200b', '')).apply(_formatear_cedula)
+        if "IDENTIFICACION" in df_principal.columns:
+            df_principal["IDENTIFICACION"] = df_principal["IDENTIFICACION"].apply(lambda x: str(x).replace('\u200b', '')).apply(_formatear_IDENTIFICACION)
             
-        if cedula_ext in df_ext.columns:
-            df_ext[cedula_ext] = df_ext[cedula_ext].apply(lambda x: str(x).replace('\u200b', '')).apply(_formatear_cedula)
+        if IDENTIFICACION_ext in df_ext.columns:
+            df_ext[IDENTIFICACION_ext] = df_ext[IDENTIFICACION_ext].apply(lambda x: str(x).replace('\u200b', '')).apply(_formatear_IDENTIFICACION)
 
-        if "CEDULA" not in df_principal.columns:
-            return False, "La base principal no contiene la columna 'CEDULA'."
-        if cedula_ext not in df_ext.columns:
-            return False, f"El archivo externo no tiene la columna '{cedula_ext}'."
+        if "IDENTIFICACION" not in df_principal.columns:
+            return False, "La base principal no contiene la columna 'IDENTIFICACION'."
+        if IDENTIFICACION_ext not in df_ext.columns:
+            return False, f"El archivo externo no tiene la columna '{IDENTIFICACION_ext}'."
             
         sufijo_duplicados = "-DUPLICADO"
         col_contrato_ext = dic_map_cruce.get("NUM_CONTRATO")
@@ -132,9 +142,9 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
             cuentas_existentes = set(df_principal["NUM_CUENTA"].astype(str).str.strip().str.upper())
             
         for idx_ext, row_ext in df_ext.iterrows():
-            cedula_ext_val = row_ext[cedula_ext]
+            IDENTIFICACION_ext_val = row_ext[IDENTIFICACION_ext]
             
-            if cedula_ext_val in ["", "NAN", "NONE", "NAT", "\u200b"]:
+            if IDENTIFICACION_ext_val in ["", "NAN", "NONE", "NAT", "\u200b"]:
                 continue
                 
             if col_contrato_ext and col_contrato_ext in df_ext.columns:
@@ -150,7 +160,7 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
                     if filtro_etiqueta and filtro_etiqueta not in contrato_evaluar:
                         continue
                 
-            mascara = df_principal["CEDULA"].astype(str).str.strip().str.upper() == cedula_ext_val.strip().upper()
+            mascara = df_principal["IDENTIFICACION"].astype(str).str.strip().str.upper() == IDENTIFICACION_ext_val.strip().upper()
             coincidencias = df_principal[mascara]
             
             if not coincidencias.empty:
@@ -213,8 +223,8 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
                             
                         nuevo_dic[col_prin] = valor_nuevo
                         
-                if "CEDULA" not in nuevo_dic:
-                    nuevo_dic["CEDULA"] = cedula_ext_val
+                if "IDENTIFICACION" not in nuevo_dic:
+                    nuevo_dic["IDENTIFICACION"] = IDENTIFICACION_ext_val
                     
                 nuevos_registros.append(nuevo_dic)
                 conteo_nuevos += 1
@@ -222,8 +232,8 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
         if nuevos_registros:
             df_principal = pd.concat([df_principal, pd.DataFrame(nuevos_registros)], ignore_index=True)
             
-        if "CEDULA" in df_principal.columns:
-            df_principal["CEDULA"] = df_principal["CEDULA"].astype(str).replace({"nan": "", "NAN": "", "None": ""})
+        if "IDENTIFICACION" in df_principal.columns:
+            df_principal["IDENTIFICACION"] = df_principal["IDENTIFICACION"].astype(str).replace({"nan": "", "NAN": "", "None": ""})
             
         try:
             with pd.ExcelWriter(dir_db_activa, engine="openpyxl", mode="a", if_sheet_exists="replace") as writer:

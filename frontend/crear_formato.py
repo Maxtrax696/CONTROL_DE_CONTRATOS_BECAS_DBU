@@ -11,14 +11,14 @@ def renderizar_creador_archivos():
     
     lista_columnas_base = [
         "NUM_CONTRATO", "PERIODO", "FACULTAD", "CARRERA", 
-        "COD CARRERA", "CEDULA", "NOMBRE", "CORREO", "CELULAR", "DIRECCION", 
+        "COD CARRERA","ORIGEN" , "TIPO_IDENTIFICACION", "IDENTIFICACION", "NOMBRE", "CORREO", "CELULAR", "DIRECCION", 
         "SEMESTRE", "APROBADAS", "REPROBADAS", "CONVALIDADAS", "TOMADAS", 
         "APROBADOS", "REPROBADOS", "CONVALIDADOS", "TOMADOS", "* MATRICULADOS", 
         "* PERIODO", "CARRERA_1", "PROMEDIO", "ACADEMICO", "* < 30%", "DEFINITIVA", 
         "* >= 60%", "TEMPORAL", "GENERO", "EDAD", "ETNIA", "DISCAPACIDAD", "TIPO", 
         "BECAS UCE", "BECAS SENECYT", "BECAS MUNICIPIO", "HCU", "CORO", "FINANCIERO",
         "ENTIDAD_BANCARIA", "CODIGO_BANCO", "TIPO_CUENTA", "NUM_CUENTA","VALOR", "GRUPO", 
-        "REQUERIMIENTO_DBU", "APROBACION_VICERECTORADO","OBSERVACIONES"
+        "REQUERIMIENTO_DBU", "APROBACION_VICERECTORADO", "OBSERVACIONES"
     ]
     
     # Lista de hojas predeterminadas extraída dinámicamente de las llaves del diccionario del backend

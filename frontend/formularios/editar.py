@@ -195,7 +195,22 @@ def renderizar_formulario_ed():
         # Contenedor 2: Datos Personales
         cont_datos_per = st.expander("Datos Personales", expanded=False)
         with cont_datos_per:
-            dic_contrato_editar["CEDULA"] = st.text_input("CEDULA (10 dígitos numéricos):", value=get_val("CEDULA"))
+            # Lista de opciones para el origen del becario con opción vacía inicial para preservar celdas sin dato
+            lista_opciones_origen = ["", "NACIONAL", "EXTRANJERO"]
+
+            # Lista de opciones para el tipo de documento con opción vacía inicial para preservar celdas sin dato
+            lista_opciones_identificacion = ["", "CÉDULA", "PASAPORTE"]
+
+            # Índice actual de ORIGEN en el registro seleccionado
+            idx_origen = lista_opciones_origen.index(get_val("ORIGEN")) if get_val("ORIGEN") in lista_opciones_origen else 0
+            dic_contrato_editar["ORIGEN"] = st.selectbox("ORIGEN:", options=lista_opciones_origen, index=idx_origen)
+
+            # Índice actual de TIPO_IDENTIFICACION en el registro seleccionado
+            idx_tipo_id = lista_opciones_identificacion.index(get_val("TIPO_IDENTIFICACION")) if get_val("TIPO_IDENTIFICACION") in lista_opciones_identificacion else 0
+            dic_contrato_editar["TIPO_IDENTIFICACION"] = st.selectbox("TIPO DE IDENTIFICACIÓN:", options=lista_opciones_identificacion, index=idx_tipo_id)
+
+            # Campo de texto para el número de cédula o pasaporte
+            dic_contrato_editar["IDENTIFICACION"] = st.text_input("IDENTIFICACION:", value=get_val("IDENTIFICACION"))
             dic_contrato_editar["NOMBRE"] = st.text_input("NOMBRE:", value=get_val("NOMBRE"))
             dic_contrato_editar["CORREO"] = st.text_input("CORREO:", value=get_val("CORREO"))
             dic_contrato_editar["CELULAR"] = st.text_input("CELULAR:", value=get_val("CELULAR"))
@@ -288,8 +303,11 @@ def renderizar_formulario_ed():
             dic_contrato_editar["NUM_CUENTA"] = st.text_input("NUM_CUENTA:", value=get_val("NUM_CUENTA"))
 
         # Contenedor 6: Requerimientos Institucionales
+        # Contenedor 6: Requerimientos Institucionales
         cont_requerimientos = st.expander("Requerimientos y Grupos", expanded=False)
         with cont_requerimientos:
+            # Campo numérico opcional para el monto/valor; permanece vacío ("") si no se ingresa dato
+            dic_contrato_editar["VALOR"] = st.text_input("VALOR (Solo números, opcional):", value=get_val("VALOR"))
             dic_contrato_editar["GRUPO"] = st.text_input("GRUPO (Solo números):", value=get_val("GRUPO"))
             dic_contrato_editar["REQUERIMIENTO_DBU"] = st.text_input("REQUERIMIENTO_DBU:", value=get_val("REQUERIMIENTO_DBU"))
             dic_contrato_editar["APROBACION_VICERECTORADO"] = st.text_input("APROBACION_VICERECTORADO:", value=get_val("APROBACION_VICERECTORADO"))

@@ -17,7 +17,7 @@ control_de_contratos_becas_dbu/
 ├── MANUAL DE USUARIO SISTEMA DE CONTROL DE CONTRATOS DBU.pdf
 ├── backend/
 │   ├── cruce_archivos/
-│   │   └── comparador_ext.py                  # Motor de respaldo, verificación de duplicados y cruce por cédula
+│   │   └── comparador_ext.py                  # Motor de respaldo, verificación de duplicados y cruce por identificación
 │   ├── db_operaciones/
 │   │   ├── contador_excel.py                  # Conteo volumétrico de contratos registrados
 │   │   ├── crear_archivo_xlsx.py              # Generación física de plantillas Excel
@@ -27,11 +27,11 @@ control_de_contratos_becas_dbu/
 │   │   └── lector_excel.py                    # Extracción de hojas y lectura de DataFrames
 │   └── validaciones/
 │       ├── autoasignar_cont.py                # Generación correlativa de contratos y autoasignación de códigos
-│       └── validacion_ci.py                   # Validación algorítmica de cédula ecuatoriana (Módulo 10)
+│       └── validacion_ci.py                   # Validación condicional de Cédula (Módulo 10) y Pasaporte
 ├── frontend/
 │   ├── inicio.py                              # Dashboard e indicadores generales
 │   ├── ver_datos.py                           # Visualización tabular y filtros dinámicos
-│   ├── crear_formato.py                       # Interfaz generadora de plantillas dinámicas
+│   ├── crear_formato.py                       # Interfaz generadora de plantillas dinámicas (50 columnas base)
 │   ├── archivo_ext.py                         # Controlador principal de sincronización externa
 │   ├── formularios/
 │   │   ├── agregar.py                         # Inserción estructurada de expedientes
@@ -63,50 +63,69 @@ control_de_contratos_becas_dbu/
 
 ### 1. Motor de Bases Dinámicas y Persistencia (`escaner_bases.py`, `lector_excel.py`, `escritura_excel.py`)
 * **Selector Global de Base Activa:** Escanea dinámicamente el directorio `data/` omitiendo carpetas de respaldo y propaga la ruta activa (`dir_db_activa`) a todos los módulos mediante `st.session_state`.
-* **Escritura Segura por Hoja:** Utiliza `pd.ExcelWriter(..., engine="openpyxl", mode="a", if_sheet_exists="replace")` para actualizar únicamente la hoja intervenida sin alterar ni corromper las demás pestañas del libro Excel, controlando bloqueos de archivo abierto (`PermissionError`).
+* **Escritura Segura por Hoja:** Utiliza `pd.ExcelWriter(..., engine="openpyxl", mode="a", if_sheet_exists="replace")` para actualizar únicamente la hoja intervenida sin alterar las demás pestañas del libro Excel, controlando bloqueos por archivo abierto (`PermissionError`).
 
 ### 2. Generador de Plantillas Dinámicas (`frontend/crear_formato.py`, `backend/db_operaciones/crear_archivo_xlsx.py`)
-* Permite crear libros `.xlsx` estandarizados con las 47 columnas oficiales del sistema o configurar hojas y columnas personalizadas mediante controles dinámicos en `st.session_state`.
-* Las hojas predeterminadas se obtienen directamente desde las llaves del diccionario centralizado `dic_etiquetas_hojas` en `backend/db_operaciones/datos_academicos.py`:
+* Genera libros `.xlsx` estandarizados con las **50 columnas oficiales** del sistema (incluyendo `ORIGEN`, `TIPO_IDENTIFICACION`, `IDENTIFICACION`, `PROMEDIO` y `VALOR`) o configuraciones personalizadas de hojas y cabeceras.
+* Las hojas predeterminadas se obtienen directamente desde `dic_etiquetas_hojas` en `backend/db_operaciones/datos_academicos.py`:
   * `EXCELENCIA`
   * `VULNERABILIDAD`
   * `DISCAPACIDAD`
 
-### 3. Operaciones CRUD y Seguridad (`frontend/formularios/`)
-* **Agregar (`agregar.py`):** Formulario segmentado en contenedores (`st.expander`), selectores dependientes (Facultad/Carrera, Entidad Bancaria/Tipo de Cuenta, Discapacidad/Tipo), validación de cédula (10 dígitos), armado de `PERIODO`, autoasignación automática de `NUM_CONTRATO` y confirmación modal (`@st.dialog`).
+### 3. Validación Condicional de Identificación (`backend/validaciones/validacion_ci.py`)
+* Función `validar_IDENTIFICACION(ingreso_ci, tipo_identificacion="CÉDULA")`:
+  * **`CÉDULA`:** Verifica exactamente 10 dígitos numéricos, código de provincia válido (`01`-`24` o `30`) y dígito verificador mediante el algoritmo Módulo 10.
+  * **`PASAPORTE`:** Omite el algoritmo Módulo 10 y valida únicamente que el campo contenga caracteres (no vacío).
+
+### 4. Operaciones CRUD y Seguridad (`frontend/formularios/`)
+* **Agregar (`agregar.py`):**
+  * Formulario segmentado en 7 contenedores (`st.expander`).
+  * Datos Personales con selectores `ORIGEN` (`NACIONAL`, `EXTRANJERO`), `TIPO_IDENTIFICACION` (`CÉDULA`, `PASAPORTE`) e `IDENTIFICACION` con validación condicional en backend.
+  * Información Académica con selectores dependientes (`FACULTAD`/`CARRERA`), autoasignación de `COD CARRERA` y campo `PROMEDIO`.
+  * Datos Bancarios con autoasignación de `CODIGO_BANCO` y bloqueo condicional de `TIPO_CUENTA`.
+  * Requerimientos y Grupos con campo opcional `VALOR` (conserva vacío `""` si no se ingresa dato).
+  * Confirmación modal (`@st.dialog`) y asignación automática de `NUM_CONTRATO`.
 * **Editar (`editar.py`):**
-  * Búsqueda por filtros dinámicos y preservación de campos vacíos mediante opción inicial `""` en los selectores.
-  * **Bloqueo por Token Físico (`.key`):** El campo `NUM_CONTRATO` permanece bloqueado hasta validar el archivo `token_seguridad.key` cargado mediante `st.file_uploader` en modal.
-  * **Autoasignación Masiva de Contratos:** Botón dedicado que procesa registros con `NUM_CONTRATO` vacío.
-  * **Autoasignación Masiva de Códigos:** Botón dedicado que completa `COD CARRERA` y `CODIGO_BANCO` vacíos consultando `dic_carrera` y `dic_bancos`.
+  * Búsqueda por filtros dinámicos y preservación de celdas vacías mediante opción inicial `""` en todos los selectores (incluidos `lista_opciones_origen` y `lista_opciones_identificacion`).
+  * Integración del campo opcional `VALOR` en Requerimientos y Grupos y campo `PROMEDIO` en Información Académica.
+  * **Bloqueo por Token Físico (`.key`):** El campo `NUM_CONTRATO` permanece bloqueado hasta validar el archivo `token_seguridad.key` cargado mediante `st.file_uploader`.
+  * **Autoasignación Masiva:** Botones dedicados para asignar contratos vacíos y códigos de carrera/banco faltantes.
 * **Eliminar (`eliminar.py`):** Localización de expedientes mediante filtros y borrado protegido por ventana modal de confirmación.
 
-### 4. Autoasignación Correlativa de Contratos (`backend/validaciones/autoasignar_cont.py`)
+### 5. Autoasignación Correlativa de Contratos (`backend/validaciones/autoasignar_cont.py`)
 * **Mapeo Centralizado (`dic_etiquetas_hojas`):**
   * `EXCELENCIA` -> `-BEA-`
   * `VULNERABILIDAD` -> `-VUL-`
   * `DISCAPACIDAD` -> `-DIS-`
-* **`obtener_nuevo_contrato`:** Calcula el correlativo disponible por periodo (`AAAA-AAAA`) y hoja destino, priorizando huecos intermedios antes de incrementar el correlativo máximo. Aborta la operación si la hoja no existe en `dic_etiquetas_hojas`.
-* **`autoasignacion_contratos_vacios`:** Escanea filas con `NUM_CONTRATO` vacío, extrae los años de `PERIODO` mediante expresiones regulares (`re`), agrupa correlativos ocupados por periodo independiente y asigna contratos con la etiqueta correspondiente de `dic_etiquetas_hojas`. Omite expedientes sin periodo válido y aborta si la hoja no está mapeada.
-* **`autoasignacion_codigos_diccionarios`:** Inyecta automáticamente códigos académicos y bancarios faltantes.
+* **`obtener_nuevo_contrato`:** Calcula el correlativo disponible por periodo (`AAAA-AAAA`) y hoja destino, priorizando huecos intermedios antes de incrementar el máximo. Aborta la operación si la hoja no está registrada en `dic_etiquetas_hojas`.
+* **`autoasignacion_contratos_vacios`:** Escanea filas con `NUM_CONTRATO` vacío, extrae años de `PERIODO` mediante expresiones regulares (`re`), agrupa correlativos ocupados por periodo independiente y asigna contratos con la etiqueta de `dic_etiquetas_hojas`. Omite expedientes sin periodo válido y aborta si la hoja no está mapeada.
+* **`autoasignacion_codigos_diccionarios`:** Inyecta automáticamente `COD CARRERA` y `CODIGO_BANCO` faltantes desde `dic_carrera` y `dic_bancos`.
 
-### 5. Sincronización Externa y Cruce de Datos (`backend/cruce_archivos/comparador_ext.py`)
+### 6. Sincronización Externa y Cruce de Datos (`backend/cruce_archivos/comparador_ext.py`, `data/modulos_ext/cruce_datos_ext.py`)
 * **Respaldo Preventivo (`backup_principal`):** Clona la base activa en `data/backup/` antes de cualquier escritura.
-* **Verificación de Duplicados (`fn_verificar_dupicados_ext`):** Analiza archivos `.xlsx`, `.xls` o `.csv` con respaldo de motores (`openpyxl`, `xlrd`, `read_html`) y exporta los duplicados detectados en `data/duplicados/`.
-* **Cruce por Cédula (`fn_cruzar_datos_ext`):**
-  * Lectura en texto (`dtype=str`) y formateo de cédulas a 10 dígitos con prefijo `\u200b` para evitar pérdida de ceros iniciales en Excel.
-  * **Filtro Dinámico de Etiquetas (`filtro_etiqueta`):** Consulta `dic_etiquetas_hojas` según la hoja destino seleccionada y aplica bloqueo global de fila, descartando cualquier registro externo cuyo `NUM_CONTRATO` no contenga la etiqueta autorizada (`-BEA-`, `-VUL-` o `-DIS-`).
-  * **Control de Duplicados:** Etiqueta con el sufijo `-DUPLICADO` tanto el contrato entrante como el preexistente ante colisiones de `NUM_CONTRATO`, y evita duplicación de `NUM_CUENTA`.
-  * **Inyección Segura:** Actualiza únicamente celdas vacías en registros coincidentes por `CEDULA` e inserta como nuevas filas los estudiantes no encontrados.
+* **Verificación de Duplicados (`fn_verificar_dupicados_ext`):** Analiza archivos `.xlsx`, `.xls` o `.csv` con respaldo de motores (`openpyxl`, `xlrd`, `read_html`) y exporta los duplicados en `data/duplicados/`.
+* **Cruce por Identificación (`fn_cruzar_datos_ext`):**
+  * Lectura en texto (`dtype=str`) y normalización mediante `_formatear_IDENTIFICACION`: aplica relleno a 10 dígitos y carácter invisible `\u200b` únicamente a valores estrictamente numéricos (`isdigit()`, cédulas), preservando intactos los códigos alfanuméricos de pasaportes.
+  * **Filtro Dinámico de Etiquetas (`filtro_etiqueta`):** Consulta `dic_etiquetas_hojas` según la hoja destino seleccionada y descarta por completo cualquier fila externa cuyo `NUM_CONTRATO` no corresponda a la etiqueta autorizada (`-BEA-`, `-VUL-` o `-DIS-`).
+  * **Control de Duplicados:** Etiqueta con `-DUPLICADO` tanto el contrato entrante como el preexistente ante colisiones de `NUM_CONTRATO`, y evita duplicación de `NUM_CUENTA`.
+  * **Inyección Segura:** Actualiza únicamente celdas vacías en registros coincidentes por `IDENTIFICACION` e inserta como nuevas filas los registros no encontrados.
 
 ---
 
-## Registro de Cambios (Última Actualización)
+## Registro de Cambios Recientes
 
-1. **`backend/db_operaciones/datos_academicos.py`:** Se agregó el diccionario estático `dic_etiquetas_hojas` para centralizar el mapeo entre hojas oficiales y etiquetas de contrato (`EXCELENCIA: -BEA-`, `VULNERABILIDAD: -VUL-`, `DISCAPACIDAD: -DIS-`).
-2. **`frontend/crear_formato.py`:** Se enlazó `lista_hojas_pred` directamente a `list(dic_etiquetas_hojas.keys())`, incorporando la hoja `DISCAPACIDAD` con las 47 columnas base oficiales.
-3. **`backend/validaciones/autoasignar_cont.py`:** Se reemplazó el condicional binario (`if/else`) en `obtener_nuevo_contrato` y `autoasignacion_contratos_vacios` por consulta dinámica a `dic_etiquetas_hojas` con validación estricta ante hojas no registradas.
-4. **`backend/cruce_archivos/comparador_ext.py`:** Se sustituyó la validación estática en `fn_cruzar_datos_ext` por evaluación dinámica mediante `dic_etiquetas_hojas` y la variable `filtro_etiqueta`, habilitando el cruce restrictivo para contratos `-DIS-`.
+### Actualización 1: Integración de Hoja `DISCAPACIDAD` y Mapeo Centralizado
+1. **`backend/db_operaciones/datos_academicos.py`:** Se incorporó `dic_etiquetas_hojas` (`EXCELENCIA: -BEA-`, `VULNERABILIDAD: -VUL-`, `DISCAPACIDAD: -DIS-`).
+2. **`frontend/crear_formato.py`:** Se vinculó `lista_hojas_pred` dinámicamente a `list(dic_etiquetas_hojas.keys())`.
+3. **`backend/validaciones/autoasignar_cont.py`:** Se reemplazó el condicional binario en `obtener_nuevo_contrato` y `autoasignacion_contratos_vacios` por consulta a `dic_etiquetas_hojas` con control de error ante hojas no mapeadas.
+4. **`backend/cruce_archivos/comparador_ext.py`:** Se implementó el filtro dinámico `filtro_etiqueta` consultando `dic_etiquetas_hojas`.
+
+### Actualización 2: Estandarización de Plantilla (50 Columnas) y Soporte de Pasaportes
+1. **`frontend/crear_formato.py`:** Se agregaron `ORIGEN`, `TIPO_IDENTIFICACION` y `VALOR`; se renombró `CEDULA` a `IDENTIFICACION` y `GENERAL` a `PROMEDIO`.
+2. **`backend/validaciones/validacion_ci.py`:** Se renombró `validar_cedula` a `validar_IDENTIFICACION(ingreso_ci, tipo_identificacion="CÉDULA")`, omitiendo Módulo 10 para `PASAPORTE` y validando únicamente campo no vacío.
+3. **`frontend/formularios/agregar.py`:** Se corrigió la variable `lista_opciones_identificacion`, se integró el paso de `tipo_identificacion` al validador y se añadió el campo opcional `VALOR` en `Requerimientos y Grupos`.
+4. **`frontend/formularios/editar.py`:** Se declararon `lista_opciones_origen` y `lista_opciones_identificacion` con opción vacía inicial `""` y se incorporó el campo opcional `VALOR` en `Requerimientos y Grupos`.
+5. **`backend/cruce_archivos/comparador_ext.py`:** Se actualizó la columna clave a `IDENTIFICACION` y se restringió `zfill(10)` + `\u200b` en `_formatear_IDENTIFICACION` exclusivamente a valores numéricos (`isdigit()`) para proteger códigos alfanuméricos de pasaportes.
 
 ---
 
@@ -126,9 +145,7 @@ streamlit run main.py
 ```
 
 ### Compilación de Ejecutable (Windows)
-1. Verificar la presencia de `compilar.py`, `ejecutar_app.py` e `icono.ico` en la raíz del proyecto.
-2. Ejecutar:
+El ejecutable `Control_de_Contratos_Becas_DBU.exe` lee en tiempo real el código fuente externo (`main.py`, `frontend/`, `backend/`, `data/`). Solo es necesario recompilar si se instalan nuevas librerías o se modifica `ejecutar_app.py`:
 ```bash
 python compilar.py
 ```
-3. Ubicar el binario generado (`Control_de_Contratos_Becas_DBU.exe`) junto a la carpeta `data/` para su operación.

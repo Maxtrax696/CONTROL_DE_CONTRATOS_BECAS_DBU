@@ -58,7 +58,7 @@ def renderizar_cruce():
             
             # Regla fija obligatoria
             select_ci_ext = st.selectbox(
-                "Seleccione la columna equivalente a CÉDULA en el archivo externo:", 
+                "Seleccione la columna equivalente a IDENTIFICACION en el archivo externo:", 
                 options=df_ext.columns.tolist()
             )
             
@@ -99,7 +99,7 @@ def renderizar_cruce():
             
             if st.button("Ejecutar Cruce de Datos", type="primary"):
                 if not select_ci_ext:
-                    st.warning("Debe seleccionar la columna de cédula fija.")
+                    st.warning("Debe seleccionar la columna de IDENTIFICACION fija.")
                 else:
                     txt_estado_proceso = "ejecución en proceso, espere"
                     with st.spinner(txt_estado_proceso):
