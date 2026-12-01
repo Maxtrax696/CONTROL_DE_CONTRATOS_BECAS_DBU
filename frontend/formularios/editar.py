@@ -6,6 +6,7 @@ from backend.db_operaciones.lector_excel import leer_base_datos, obtener_hojas
 from backend.db_operaciones.escritura_excel import fn_modificar_registro
 from backend.db_operaciones.datos_academicos import dic_facultad, dic_carrera, dic_bancos
 from backend.validaciones.autoasignar_cont import autoasignacion_contratos_vacios, autoasignacion_codigos_diccionarios
+from backend.validaciones.validacion_correos import validar_correos
 import time
 
 @st.dialog("Confirmación de Edición")
@@ -18,16 +19,36 @@ def confirmacion_emg_editar(dir_db_activa, select_hoja, select_contrato_editar, 
         txt_estado_proceso = "ejecución en proceso, espere"
         
         with st.spinner(txt_estado_proceso):
-            status_edit, detalle_error = fn_modificar_registro(dir_db_activa, select_hoja, select_contrato_editar, dic_contrato_editar)
-            
-            if status_edit:
-                st.success("Registro modificado correctamente.")
-                # Restablecimiento obligatorio del bloqueo de seguridad
-                st.session_state["status_desbloqueo_contrato"] = False
-                time.sleep(4)
-                st.rerun()
+            # Invocación al backend para validar formato/dominio y normalizar ambos correos a minúsculas
+            validez_correos, msg_correos, correo_inst_limpio, correo_pers_limpio = validar_correos(
+                dic_contrato_editar.get("CORREO_INSTITUCIONAL", ""),
+                dic_contrato_editar.get("CORREO_PERSONAL", "")
+            )
+
+            # Bloqueo de actualización si algún correo ingresado incumple las reglas del backend
+            if not validez_correos:
+                st.error(f"{msg_correos} Cierre esta ventana y corrija el dato.")
             else:
-                st.error(f"Error al intentar modificar el registro. Detalle técnico: {detalle_error}")
+                # Asignación de los correos normalizados a minúsculas retornados por el backend
+                dic_contrato_editar["CORREO_INSTITUCIONAL"] = correo_inst_limpio
+                dic_contrato_editar["CORREO_PERSONAL"] = correo_pers_limpio
+
+                # Ejecución de la escritura atómica en el backend
+                status_edit, detalle_error = fn_modificar_registro(
+                    dir_db_activa,
+                    select_hoja,
+                    select_contrato_editar,
+                    dic_contrato_editar
+                )
+
+                if status_edit:
+                    st.success("Registro modificado correctamente.")
+                    # Restablecimiento obligatorio del bloqueo de seguridad
+                    st.session_state["status_desbloqueo_contrato"] = False
+                    time.sleep(4)
+                    st.rerun()
+                else:
+                    st.error(f"Error al intentar modificar el registro. Detalle técnico: {detalle_error}")
 
 # Declaración global de la ventana emergente de autoasignación de contratos
 @st.dialog("Autoasignación Masiva de Contratos")
@@ -212,7 +233,16 @@ def renderizar_formulario_ed():
             # Campo de texto para el número de cédula o pasaporte
             dic_contrato_editar["IDENTIFICACION"] = st.text_input("IDENTIFICACION:", value=get_val("IDENTIFICACION"))
             dic_contrato_editar["NOMBRE"] = st.text_input("NOMBRE:", value=get_val("NOMBRE"))
-            dic_contrato_editar["CORREO"] = st.text_input("CORREO:", value=get_val("CORREO"))
+            # Campo opcional para correo institucional (validado con @uce.edu.ec y normalizado a minúsculas en backend)
+            dic_contrato_editar["CORREO_INSTITUCIONAL"] = st.text_input(
+                "CORREO_INSTITUCIONAL (opcional, @uce.edu.ec):",
+                value=get_val("CORREO_INSTITUCIONAL")
+            )
+            # Campo opcional para correo personal (validado con @ y normalizado a minúsculas en backend)
+            dic_contrato_editar["CORREO_PERSONAL"] = st.text_input(
+                "CORREO_PERSONAL (opcional):",
+                value=get_val("CORREO_PERSONAL")
+            )
             dic_contrato_editar["CELULAR"] = st.text_input("CELULAR:", value=get_val("CELULAR"))
             dic_contrato_editar["DIRECCION"] = st.text_input("DIRECCION:", value=get_val("DIRECCION"))
             dic_contrato_editar["EDAD"] = st.text_input("EDAD:", value=get_val("EDAD"))

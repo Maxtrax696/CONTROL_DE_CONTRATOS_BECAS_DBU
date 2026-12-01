@@ -27,11 +27,12 @@ control_de_contratos_becas_dbu/
 │   │   └── lector_excel.py                    # Extracción de hojas y lectura de DataFrames
 │   └── validaciones/
 │       ├── autoasignar_cont.py                # Generación correlativa de contratos y autoasignación de códigos
-│       └── validacion_ci.py                   # Validación condicional de Cédula (Módulo 10) y Pasaporte
+│       ├── validacion_ci.py                   # Validación condicional de Cédula (Módulo 10) y Pasaporte
+│       └── validacion_correos.py              # Validación y normalización a minúsculas de correos electrónicos
 ├── frontend/
 │   ├── inicio.py                              # Dashboard e indicadores generales
 │   ├── ver_datos.py                           # Visualización tabular y filtros dinámicos
-│   ├── crear_formato.py                       # Interfaz generadora de plantillas dinámicas (50 columnas base)
+│   ├── crear_formato.py                       # Interfaz generadora de plantillas dinámicas (51 columnas base)
 │   ├── archivo_ext.py                         # Controlador principal de sincronización externa
 │   ├── formularios/
 │   │   ├── agregar.py                         # Inserción estructurada de expedientes
@@ -66,28 +67,33 @@ control_de_contratos_becas_dbu/
 * **Escritura Segura por Hoja:** Utiliza `pd.ExcelWriter(..., engine="openpyxl", mode="a", if_sheet_exists="replace")` para actualizar únicamente la hoja intervenida sin alterar las demás pestañas del libro Excel, controlando bloqueos por archivo abierto (`PermissionError`).
 
 ### 2. Generador de Plantillas Dinámicas (`frontend/crear_formato.py`, `backend/db_operaciones/crear_archivo_xlsx.py`)
-* Genera libros `.xlsx` estandarizados con las **50 columnas oficiales** del sistema (incluyendo `ORIGEN`, `TIPO_IDENTIFICACION`, `IDENTIFICACION`, `PROMEDIO` y `VALOR`) o configuraciones personalizadas de hojas y cabeceras.
+* Genera libros `.xlsx` estandarizados con las **51 columnas oficiales** del sistema (incluyendo `ORIGEN`, `TIPO_IDENTIFICACION`, `IDENTIFICACION`, `CORREO_INSTITUCIONAL`, `CORREO_PERSONAL`, `PROMEDIO` y `VALOR`) o configuraciones personalizadas de hojas y cabeceras.
 * Las hojas predeterminadas se obtienen directamente desde `dic_etiquetas_hojas` en `backend/db_operaciones/datos_academicos.py`:
   * `EXCELENCIA`
   * `VULNERABILIDAD`
   * `DISCAPACIDAD`
 
-### 3. Validación Condicional de Identificación (`backend/validaciones/validacion_ci.py`)
-* Función `validar_IDENTIFICACION(ingreso_ci, tipo_identificacion="CÉDULA")`:
+### 3. Validaciones de Backend (`backend/validaciones/`)
+* **Identificación (`validacion_ci.py`):** Función `validar_IDENTIFICACION(ingreso_ci, tipo_identificacion="CÉDULA")`:
   * **`CÉDULA`:** Verifica exactamente 10 dígitos numéricos, código de provincia válido (`01`-`24` o `30`) y dígito verificador mediante el algoritmo Módulo 10.
   * **`PASAPORTE`:** Omite el algoritmo Módulo 10 y valida únicamente que el campo contenga caracteres (no vacío).
+* **Correos Electrónicos (`validacion_correos.py`):** Función `validar_correos(correo_institucional, correo_personal)`:
+  * Ambos campos son opcionales (pueden permanecer vacíos `""`).
+  * Si se ingresa dato, normaliza ambos correos a minúsculas y elimina espacios laterales.
+  * **`CORREO_INSTITUCIONAL`:** Exige terminación exacta en `@uce.edu.ec`, prefijo de usuario no vacío y ausencia de espacios internos.
+  * **`CORREO_PERSONAL`:** Exige estructura válida con `@` (`usuario@dominio`) y ausencia de espacios internos.
 
 ### 4. Operaciones CRUD y Seguridad (`frontend/formularios/`)
 * **Agregar (`agregar.py`):**
   * Formulario segmentado en 7 contenedores (`st.expander`).
-  * Datos Personales con selectores `ORIGEN` (`NACIONAL`, `EXTRANJERO`), `TIPO_IDENTIFICACION` (`CÉDULA`, `PASAPORTE`) e `IDENTIFICACION` con validación condicional en backend.
+  * Datos Personales con selectores `ORIGEN` (`NACIONAL`, `EXTRANJERO`), `TIPO_IDENTIFICACION` (`CÉDULA`, `PASAPORTE`), `IDENTIFICACION` con validación condicional y campos opcionales `CORREO_INSTITUCIONAL` y `CORREO_PERSONAL` validados/normalizados en backend.
   * Información Académica con selectores dependientes (`FACULTAD`/`CARRERA`), autoasignación de `COD CARRERA` y campo `PROMEDIO`.
   * Datos Bancarios con autoasignación de `CODIGO_BANCO` y bloqueo condicional de `TIPO_CUENTA`.
-  * Requerimientos y Grupos con campo opcional `VALOR` (conserva vacío `""` si no se ingresa dato).
+  * Requerimientos y Grupos con campo opcional `VALOR`.
   * Confirmación modal (`@st.dialog`) y asignación automática de `NUM_CONTRATO`.
 * **Editar (`editar.py`):**
   * Búsqueda por filtros dinámicos y preservación de celdas vacías mediante opción inicial `""` en todos los selectores (incluidos `lista_opciones_origen` y `lista_opciones_identificacion`).
-  * Integración del campo opcional `VALOR` en Requerimientos y Grupos y campo `PROMEDIO` en Información Académica.
+  * Integración de `CORREO_INSTITUCIONAL` y `CORREO_PERSONAL` con validación y normalización en `confirmacion_emg_editar`, campo opcional `VALOR` en Requerimientos y Grupos y campo `PROMEDIO` en Información Académica.
   * **Bloqueo por Token Físico (`.key`):** El campo `NUM_CONTRATO` permanece bloqueado hasta validar el archivo `token_seguridad.key` cargado mediante `st.file_uploader`.
   * **Autoasignación Masiva:** Botones dedicados para asignar contratos vacíos y códigos de carrera/banco faltantes.
 * **Eliminar (`eliminar.py`):** Localización de expedientes mediante filtros y borrado protegido por ventana modal de confirmación.
@@ -126,6 +132,12 @@ control_de_contratos_becas_dbu/
 3. **`frontend/formularios/agregar.py`:** Se corrigió la variable `lista_opciones_identificacion`, se integró el paso de `tipo_identificacion` al validador y se añadió el campo opcional `VALOR` en `Requerimientos y Grupos`.
 4. **`frontend/formularios/editar.py`:** Se declararon `lista_opciones_origen` y `lista_opciones_identificacion` con opción vacía inicial `""` y se incorporó el campo opcional `VALOR` en `Requerimientos y Grupos`.
 5. **`backend/cruce_archivos/comparador_ext.py`:** Se actualizó la columna clave a `IDENTIFICACION` y se restringió `zfill(10)` + `\u200b` en `_formatear_IDENTIFICACION` exclusivamente a valores numéricos (`isdigit()`) para proteger códigos alfanuméricos de pasaportes.
+
+### Actualización 3: Desdoblamiento y Validación de Correos (51 Columnas)
+1. **`backend/validaciones/validacion_correos.py`:** Se creó el módulo con `validar_correos(correo_institucional, correo_personal)` para validar dominio `@uce.edu.ec` en `CORREO_INSTITUCIONAL`, formato con `@` en `CORREO_PERSONAL`, opcionalidad de ambos campos y conversión forzada a minúsculas.
+2. **`frontend/crear_formato.py`:** Se reemplazó `CORREO` por `CORREO_INSTITUCIONAL` y se incorporó `CORREO_PERSONAL` en `lista_columnas_base` (51 columnas oficiales).
+3. **`frontend/formularios/agregar.py`:** Se integraron los campos `CORREO_INSTITUCIONAL` y `CORREO_PERSONAL` en Datos Personales y su validación/normalización en `confirmacion_emg_agregar`.
+4. **`frontend/formularios/editar.py`:** Se integraron los campos `CORREO_INSTITUCIONAL` y `CORREO_PERSONAL` en Datos Personales y su validación/normalización en `confirmacion_emg_editar`.
 
 ---
 

@@ -4,6 +4,7 @@ import streamlit as st
 from backend.db_operaciones.lector_excel import obtener_hojas
 from backend.db_operaciones.escritura_excel import fn_guardar_nuevo_registro
 from backend.validaciones.validacion_ci import validar_IDENTIFICACION
+from backend.validaciones.validacion_correos import validar_correos
 from backend.validaciones.autoasignar_cont import obtener_nuevo_contrato
 from backend.db_operaciones.datos_academicos import dic_facultad, dic_carrera, dic_bancos
 import time
@@ -21,13 +22,26 @@ def confirmacion_emg_agregar(dir_db_activa, dic_temp, select_hoja, ingreso_ci, p
 
             # Validación condicional según CÉDULA o PASAPORTE
             validez_ci = validar_IDENTIFICACION(ingreso_ci, tipo_identificacion)
+
+            # Validación y normalización a minúsculas de correos institucional y personal en el backend
+            validez_correos, msg_correos, correo_inst_limpio, correo_pers_limpio = validar_correos(
+                dic_temp.get("CORREO_INSTITUCIONAL", ""),
+                dic_temp.get("CORREO_PERSONAL", "")
+            )
+
             if not validez_ci:
                 st.error(f"Error: {tipo_identificacion} inválida. Cierre esta ventana y corrija el dato.")
+            elif not validez_correos:
+                st.error(f"{msg_correos} Cierre esta ventana y corrija el dato.")
             else:
+                # Asignación de los correos normalizados a minúsculas retornados por el backend
+                dic_temp["CORREO_INSTITUCIONAL"] = correo_inst_limpio
+                dic_temp["CORREO_PERSONAL"] = correo_pers_limpio
+
                 # Envío del periodo extraído al algoritmo de asignación
                 asignacion_contrato = obtener_nuevo_contrato(dir_db_activa, select_hoja, periodo_extraido)
                 dic_temp["NUM_CONTRATO"] = asignacion_contrato
-                
+
                 status_ag, detalle_error = fn_guardar_nuevo_registro(dir_db_activa, select_hoja, dic_temp)
                 if status_ag:
                     st.success(f"Registro agregado correctamente. Contrato asignado: {asignacion_contrato}")
@@ -57,7 +71,7 @@ def renderizar_formulario_ag():
     lista_opciones_genero = ["","MUJER", "HOMBRE"]
     lista_opciones_etnia = ["","MESTIZO", "OTRO", "INDIGENA", "MULATO", "BLANCO"]
     lista_opciones_discapacidad = ["", "NO", "SI"]
-    lista_opciones_tipo = ["", "NINGUNA", "VISUAL", "FISICA", "AUDITIVA", "INTELECTUAL"]
+    lista_opciones_tipo = ["", "NINGUNA", "VISUAL", "FISICA", "AUDITIVA", "INTELECTUAL", "LENGUAJE", "PSICOLOGICO", "PSICOSOCIAL"] 
     lista_opciones_semestre = [str(i) for i in range(1, 12)]
     
     cont_grafico = st.container()
@@ -97,7 +111,10 @@ def renderizar_formulario_ag():
             ingreso_ci = st.text_input("Ingrese IDENTIFICACION:")
             dic_temp["IDENTIFICACION"] = ingreso_ci
             dic_temp["NOMBRE"] = st.text_input("Ingrese NOMBRE:")
-            dic_temp["CORREO"] = st.text_input("Ingrese CORREO:")
+            # Campo opcional para correo institucional (validado con @uce.edu.ec y convertido a minúsculas en backend)
+            dic_temp["CORREO_INSTITUCIONAL"] = st.text_input("Ingrese CORREO INSTITUCIONAL (@uce.edu.ec):")
+            # Campo opcional para correo personal (validado con @ y convertido a minúsculas en backend)
+            dic_temp["CORREO_PERSONAL"] = st.text_input("Ingrese CORREO PERSONAL:")
             dic_temp["CELULAR"] = st.text_input("Ingrese CELULAR:")
             dic_temp["DIRECCION"] = st.text_input("Ingrese DIRECCION:")
             dic_temp["EDAD"] = st.text_input("Ingrese EDAD:")
