@@ -60,8 +60,8 @@ def fn_verificar_dupicados_ext(archivo_cargado, col_unica_ext, select_hoja_ext_d
     except Exception as e:
         return False, f"Error técnico durante el análisis: {str(e)}", ""
 
-
-def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, select_hoja_cruce_ext, IDENTIFICACION_ext, dic_map_cruce):
+# Función principal de cruce externo por IDENTIFICACION con bandera opcional cruzar_existentes (False por defecto)
+def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, select_hoja_cruce_ext, IDENTIFICACION_ext, dic_map_cruce, cruzar_existentes=False):
     # Subfunción que normaliza identificaciones protegiendo ceros iniciales en cédulas y preservando pasaportes
     def _formatear_IDENTIFICACION(val):
         # Retorno vacío ante valores nulos de Pandas
@@ -199,6 +199,11 @@ def fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, se
                     conteo_actualizados += 1
                     
             else:
+                # Validación de bandera: si cruzar_existentes es True, se descartan los registros nuevos
+                if cruzar_existentes:
+                    continue
+
+                # Diccionario temporal para construir la fila del estudiante nuevo
                 nuevo_dic = {}
                 for col_prin, col_ext in dic_map_cruce.items():
                     if col_ext in df_ext.columns:

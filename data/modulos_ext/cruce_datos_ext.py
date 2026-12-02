@@ -6,6 +6,59 @@ from backend.db_operaciones.lector_excel import obtener_hojas
 from backend.cruce_archivos.comparador_ext import fn_cruzar_datos_ext
 import time
 
+# Ventana emergente de confirmación previa a la ejecución del cruce de datos
+@st.dialog("Confirmación de cruce de datos")
+def dialog_cruce(dir_db_activa, select_hoja_principal, file_cruce_ext, select_hoja_cruce_ext, select_ci_ext, dic_map_cruce, check_cruce_existentes):
+    # Variable de texto que define la etiqueta visible para la hoja externa (soporte CSV/HTML sin hoja)
+    hoja_ext_mostrar = select_hoja_cruce_ext if select_hoja_cruce_ext else "Única (CSV / HTML)"
+
+    # Variable de texto que traduce el estado booleano del checkbox para el resumen
+    estado_check_txt = (
+        "Activado (solo registros existentes, no ingresará nuevos)"
+        if check_cruce_existentes
+        else "Desactivado (actualiza existentes e ingresa nuevos)"
+    )
+
+    st.warning("Revise los parámetros antes de modificar la base de datos principal:")
+    st.markdown(f"- **Hoja principal:** `{select_hoja_principal}`")
+    st.markdown(f"- **Hoja externa:** `{hoja_ext_mostrar}`")
+    st.markdown(f"- **Modo de cruce:** {estado_check_txt}")
+
+    st.write("**Mapeo de columnas seleccionado:**")
+    if dic_map_cruce:
+        for col_prin, col_ext in dic_map_cruce.items():
+            st.markdown(f"- `{col_prin}` ← `{col_ext}`")
+    else:
+        st.info("Sin columnas adicionales mapeadas.")
+
+    # Botón definitivo que confirma y dispara el proceso de cruce en el backend
+    btn_conf_cruce = st.button("Confirmar y Ejecutar Cruce", type="primary")
+
+    if btn_conf_cruce:
+        # Variable de texto para el indicador de carga durante el procesamiento
+        txt_estado_proceso = "ejecución en proceso, espere"
+        with st.spinner(txt_estado_proceso):
+            # Variables de retorno del backend con el estado booleano y mensaje del cruce
+            status, msg = fn_cruzar_datos_ext(
+                dir_db_activa,
+                select_hoja_principal,
+                file_cruce_ext,
+                select_hoja_cruce_ext,
+                select_ci_ext,
+                dic_map_cruce,
+                cruzar_existentes=check_cruce_existentes
+            )
+
+            if status:
+                st.success(msg)
+                time.sleep(4)
+                # Limpieza de estados de reglas antes de reiniciar la vista
+                st.session_state["status_reglas_cruce"] = [0]
+                st.session_state["contador_reglas"] = 0
+                st.rerun()
+            else:
+                st.error(msg)
+
 def renderizar_cruce():
     st.subheader("Cruce e Inyección de Datos")
     
@@ -97,23 +150,26 @@ def renderizar_cruce():
                 
             st.divider()
             
+            # Checkbox para restringir el cruce únicamente a registros ya existentes (desactivado por defecto)
+            check_cruce_existentes = st.checkbox(
+                "Cruzar únicamente los datos para los registros existentes (no ingresará nuevos)",
+                value=False
+            )
+
             if st.button("Ejecutar Cruce de Datos", type="primary"):
                 if not select_ci_ext:
                     st.warning("Debe seleccionar la columna de IDENTIFICACION fija.")
                 else:
-                    txt_estado_proceso = "ejecución en proceso, espere"
-                    with st.spinner(txt_estado_proceso):
-                        status, msg = fn_cruzar_datos_ext(dir_db_activa, select_hoja_principal, file_cruce_ext, select_hoja_cruce_ext, select_ci_ext, dic_map_cruce)
-                        
-                        if status:
-                            st.success(msg)
-                            time.sleep(4)
-                            # Limpieza de estados de reglas antes de reiniciar
-                            st.session_state["status_reglas_cruce"] = [0]
-                            st.session_state["contador_reglas"] = 0
-                            st.rerun()
-                        else:
-                            st.error(msg)
+                    # Invocación de la ventana emergente con el resumen y la confirmación final
+                    dialog_cruce(
+                        dir_db_activa,
+                        select_hoja_principal,
+                        file_cruce_ext,
+                        select_hoja_cruce_ext,
+                        select_ci_ext,
+                        dic_map_cruce,
+                        check_cruce_existentes
+                    )
                         
         except Exception as e:
             st.error(f"Error al estructurar el cruce: {str(e)}")

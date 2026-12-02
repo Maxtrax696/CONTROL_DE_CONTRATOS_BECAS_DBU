@@ -139,6 +139,10 @@ control_de_contratos_becas_dbu/
 3. **`frontend/formularios/agregar.py`:** Se integraron los campos `CORREO_INSTITUCIONAL` y `CORREO_PERSONAL` en Datos Personales y su validación/normalización en `confirmacion_emg_agregar`.
 4. **`frontend/formularios/editar.py`:** Se integraron los campos `CORREO_INSTITUCIONAL` y `CORREO_PERSONAL` en Datos Personales y su validación/normalización en `confirmacion_emg_editar`.
 
+### Actualización 4: Cruce Exclusivo para Registros Existentes y Confirmación Modal
+1. **`backend/cruce_archivos/comparador_ext.py`:** Se corrigió el quinto parámetro de `fn_cruzar_datos_ext` a `IDENTIFICACION_ext`, se incorporó el parámetro opcional `cruzar_existentes=False` y se agregó la condición de descarte en la rama `else:` para omitir la inserción de estudiantes nuevos cuando la bandera es `True`.
+2. **`data/modulos_ext/cruce_datos_ext.py`:** Se agregó el checkbox `check_cruce_existentes` (`value=False`) previo al botón de ejecución y se implementó la ventana emergente global `dialog_cruce` (`@st.dialog("Confirmación de cruce de datos")`) con resumen de parámetros y botón definitivo `btn_conf_cruce`.
+
 ---
 
 ## Dependencias, Ejecución y Compilación
