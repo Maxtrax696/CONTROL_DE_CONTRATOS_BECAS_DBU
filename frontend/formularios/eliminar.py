@@ -4,6 +4,7 @@ import streamlit as st
 from backend.db_operaciones.lector_excel import leer_base_datos, obtener_hojas
 from backend.db_operaciones.escritura_excel import fn_eliminar_registro
 import time
+from frontend.multifiltro import renderizar_multifiltro
 
 @st.dialog("Confirmación de Eliminación")
 def confirmacion_emg(dir_db_activa, select_hoja, select_contrato_eliminar):
@@ -47,21 +48,35 @@ def renderizar_formulario_el():
         st.warning("La base de datos está vacía.")
         return
 
-    col1, col2 = st.columns([1, 2])
-    with col1:
-        filtro_col_eliminar = st.selectbox("Filtrar por columna:", options=frame_principal.columns.tolist(), key="filtro_eliminar")
-    with col2:
-        input_busqueda_eliminar = st.text_input("Parámetro de búsqueda:", key="busqueda_eliminar")
-        
-    frame_fliter = frame_principal.copy()
-    if input_busqueda_eliminar:
-        frame_fliter = frame_fliter[frame_fliter[filtro_col_eliminar].astype(str).str.contains(input_busqueda_eliminar, case=False, na=False)]
-        
-    st.dataframe(frame_fliter, use_container_width=True)
-    
-    lista_contratos = frame_fliter['NUM_CONTRATO'].dropna().astype(str).tolist()
-    select_contrato_eliminar = st.selectbox("NUM_CONTRATO a eliminar:", options=[""] + lista_contratos, key="select_eliminar")
-    
+    # Variable que recibe el DataFrame filtrado mediante el componente multifiltro en cascada
+    frame_filtrado = renderizar_multifiltro(frame_principal, clave_vista=f"eliminar_{select_hoja}")
+
+    # Renderizado de la tabla filtrada en la interfaz gráfica
+    st.dataframe(frame_filtrado, use_container_width=True)
+
+    # Validación de resultados filtrados y existencia de la columna llave NUM_CONTRATO
+    if frame_filtrado.empty:
+        st.info("No existen registros que coincidan con los filtros aplicados.")
+        return
+
+    if "NUM_CONTRATO" not in frame_filtrado.columns:
+        st.error("La hoja seleccionada no contiene la columna NUM_CONTRATO.")
+        return
+
+    # Variable que extrae contratos válidos y únicos desde el DataFrame filtrado excluyendo vacíos
+    lista_contratos = [
+        c for c in frame_filtrado["NUM_CONTRATO"].dropna().astype(str).str.strip().unique().tolist()
+        if c and c.upper() not in {"NAN", "NONE", "NAT", "<NA>", "NULL"}
+    ]
+
+    # Variable del selector desplegable vinculado a la hoja activa para elegir el registro a eliminar
+    select_contrato_eliminar = st.selectbox(
+        "NUM_CONTRATO a eliminar:",
+        options=[""] + lista_contratos,
+        key=f"select_eliminar_{select_hoja}"
+    )
+
+    # Despliegue del botón y disparo de la ventana modal de confirmación
     if select_contrato_eliminar:
         if st.button("Eliminar Registro"):
             confirmacion_emg(dir_db_activa, select_hoja, select_contrato_eliminar)

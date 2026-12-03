@@ -24,6 +24,7 @@ control_de_contratos_becas_dbu/
 │   │   ├── datos_academicos.py                # Diccionarios estáticos (facultades, carreras, bancos, etiquetas)
 │   │   ├── escaner_bases.py                   # Escaneo dinámico de archivos .xlsx activos en /data
 │   │   ├── escritura_excel.py                 # Operaciones CRUD atómicas sobre Excel
+│   │   ├── filtros_datos.py                   # Motor lógico de multifiltro en cascada y manejo de celdas vacías
 │   │   └── lector_excel.py                    # Extracción de hojas y lectura de DataFrames
 │   └── validaciones/
 │       ├── autoasignar_cont.py                # Generación correlativa de contratos y autoasignación de códigos
@@ -31,6 +32,7 @@ control_de_contratos_becas_dbu/
 │       └── validacion_correos.py              # Validación y normalización a minúsculas de correos electrónicos
 ├── frontend/
 │   ├── inicio.py                              # Dashboard e indicadores generales
+│   ├── multifiltro.py                         # Componente visual reutilizable de multifiltro tipo Excel
 │   ├── ver_datos.py                           # Visualización tabular y filtros dinámicos
 │   ├── crear_formato.py                       # Interfaz generadora de plantillas dinámicas (51 columnas base)
 │   ├── archivo_ext.py                         # Controlador principal de sincronización externa
@@ -143,6 +145,12 @@ control_de_contratos_becas_dbu/
 1. **`backend/cruce_archivos/comparador_ext.py`:** Se corrigió el quinto parámetro de `fn_cruzar_datos_ext` a `IDENTIFICACION_ext`, se incorporó el parámetro opcional `cruzar_existentes=False` y se agregó la condición de descarte en la rama `else:` para omitir la inserción de estudiantes nuevos cuando la bandera es `True`.
 2. **`data/modulos_ext/cruce_datos_ext.py`:** Se agregó el checkbox `check_cruce_existentes` (`value=False`) previo al botón de ejecución y se implementó la ventana emergente global `dialog_cruce` (`@st.dialog("Confirmación de cruce de datos")`) con resumen de parámetros y botón definitivo `btn_conf_cruce`.
 
+### Actualización 5: Motor de Multifiltro Dinámico Tipo Excel en Cascada
+1. **`backend/db_operaciones/filtros_datos.py`:** Se creó el motor lógico de filtrado con `ETIQUETA_VACIOS = "(Vacías)"`, normalización interna (`_normalizar_serie_filtro` con limpieza de `\u200b` y detección de nulos/vacíos), extracción ordenada de valores únicos (`fn_obtener_valores_unicos`) y filtrado booleano secuencial (`fn_aplicar_multifiltro`).
+2. **`frontend/multifiltro.py`:** Se creó el componente visual reutilizable `renderizar_multifiltro(frame_datos, clave_vista)` con reglas dinámicas en cascada mediante `st.multiselect`, estado aislado por vista/hoja (`status_reglas_filtro`, `contador_reglas_filtro`), controles de adición (`btn_ag_filtro` / `➕`), eliminación individual (`❌`), limpieza total (`btn_limpiar_filtros` / `🧹`) e indicador de registros filtrados.
+3. **`frontend/ver_datos.py`:** Se reemplazó el filtro anterior de columna única por `renderizar_multifiltro` retornando `frame_filtrado`.
+4. **`frontend/formularios/editar.py`:** Se integró `renderizar_multifiltro` con estado aislado por hoja, validación ante resultados vacíos o ausencia de `NUM_CONTRATO`, y depuración de `lista_contratos` para excluir celdas vacías y duplicados en `select_contrato_editar`.
+5. **`frontend/formularios/eliminar.py`:** Se integró `renderizar_multifiltro` con estado aislado por hoja, validación de resultados vacíos y depuración de `lista_contratos` en `select_contrato_eliminar` preservando la confirmación modal `confirmacion_emg`.
 ---
 
 ## Dependencias, Ejecución y Compilación

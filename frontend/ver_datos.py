@@ -1,45 +1,52 @@
 # frontend/ver_datos.py
 
+# Importación del framework gráfico Streamlit
 import streamlit as st
+
+# Importación de funciones de lectura desde el backend
 from backend.db_operaciones.lector_excel import leer_base_datos, obtener_hojas
 
+# Importación del componente reutilizable de multifiltro
+from frontend.multifiltro import renderizar_multifiltro
+
+
 def renderizar_tabla():
+    """Renderiza la vista general de datos con selector de hoja y multifiltro tipo Excel."""
+    # Título principal de la vista
     st.header("Visualización de Datos Generales")
-    
-    # Validación de acceso y obtención de ruta dinámica
+
+    # Variable que obtiene el nombre de la base de datos activa desde el estado de sesión
     acceso_db_funciones = st.session_state.get("base_activa")
+
+    # Validación de base de datos activa seleccionada
     if not acceso_db_funciones:
         st.warning("Seleccione una base de datos activa en el menú lateral.")
         return
+
+    # Variable que construye la ruta relativa de la base de datos activa
     dir_db_activa = f"data/{acceso_db_funciones}"
-    
-    # Inyección de la ruta en la función del backend
+
+    # Variable que almacena la lista de hojas disponibles desde el backend
     nombre_hojas = obtener_hojas(dir_db_activa)
-    
+
+    # Validación de existencia de hojas legibles
     if not nombre_hojas:
         st.warning("No se encontró el archivo base o no contiene hojas legibles.")
         return
 
+    # Variable que captura la hoja seleccionada por el usuario
     select_hoja = st.selectbox("Seleccione la hoja a visualizar:", options=nombre_hojas)
-    
-    # Inyección de la ruta para lectura de datos
+
+    # Variable que almacena el DataFrame principal leído desde el backend
     frame_principal = leer_base_datos(dir_db_activa, select_hoja)
-    
+
+    # Validación de datos existentes en la hoja
     if frame_principal.empty:
         st.warning(f"No hay datos en la hoja seleccionada ({select_hoja}).")
         return
 
-    col1, col2 = st.columns([1, 2])
-    with col1:
-        select_col = st.selectbox("Filtrar por columna:", options=frame_principal.columns.tolist())
-    with col2:
-        find_datos = st.text_input("Ingresar parámetro de búsqueda:")
-        
-    frame_fliter = frame_principal.copy()
-    if find_datos:
-        frame_fliter = frame_fliter[frame_fliter[select_col].astype(str).str.contains(find_datos, case=False, na=False)]
-        
-    if "NUM_CONTRATO" in frame_fliter.columns:
-        frame_fliter = frame_fliter.sort_values(by="NUM_CONTRATO", ascending=True)
+    # Variable que recibe el DataFrame filtrado mediante el componente multifiltro en cascada
+    frame_filtrado = renderizar_multifiltro(frame_principal, clave_vista=f"ver_datos_{select_hoja}")
 
-    st.dataframe(frame_fliter, use_container_width=True)
+    # Renderizado de la tabla filtrada en la interfaz gráfica
+    st.dataframe(frame_filtrado, use_container_width=True)

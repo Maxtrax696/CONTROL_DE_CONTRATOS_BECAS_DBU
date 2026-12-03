@@ -7,6 +7,7 @@ from backend.db_operaciones.escritura_excel import fn_modificar_registro
 from backend.db_operaciones.datos_academicos import dic_facultad, dic_carrera, dic_bancos
 from backend.validaciones.autoasignar_cont import autoasignacion_contratos_vacios, autoasignacion_codigos_diccionarios
 from backend.validaciones.validacion_correos import validar_correos
+from frontend.multifiltro import renderizar_multifiltro
 import time
 
 @st.dialog("Confirmación de Edición")
@@ -126,23 +127,43 @@ def renderizar_formulario_ed():
     with col_tit_busq:
         st.write("Utilice los filtros para localizar un registro específico.")
 
-    col1, col2 = st.columns([1, 2])
-    with col1:
-        filtro_col_editar = st.selectbox("Filtrar por columna para buscar:", options=frame_principal.columns.tolist())
-    with col2:
-        input_busqueda_editar = st.text_input("Ingresar parámetro de búsqueda:")
-        
-    frame_fliter = frame_principal.copy()
-    if input_busqueda_editar:
-        frame_fliter = frame_fliter[frame_fliter[filtro_col_editar].astype(str).str.contains(input_busqueda_editar, case=False, na=False)]
-        
-    st.dataframe(frame_fliter, use_container_width=True)
-    
-    lista_contratos = frame_fliter['NUM_CONTRATO'].dropna().astype(str).tolist()
-    select_contrato_editar = st.selectbox("Seleccione el NUM_CONTRATO a editar:", options=[""] + lista_contratos)
-    
+    # Variable que recibe el DataFrame filtrado mediante el componente multifiltro en cascada
+    frame_filtrado = renderizar_multifiltro(frame_principal, clave_vista=f"editar_{select_hoja}")
+
+    # Renderizado de la tabla filtrada en la interfaz gráfica
+    st.dataframe(frame_filtrado, use_container_width=True)
+
+    # Validación de resultados filtrados y existencia de la columna llave NUM_CONTRATO
+    if frame_filtrado.empty:
+        st.info("No existen registros que coincidan con los filtros aplicados.")
+        return
+
+    if "NUM_CONTRATO" not in frame_filtrado.columns:
+        st.error("La hoja seleccionada no contiene la columna NUM_CONTRATO.")
+        return
+
+    # Variable que extrae contratos válidos y únicos desde el DataFrame filtrado excluyendo vacíos
+    lista_contratos = [
+        c for c in frame_filtrado["NUM_CONTRATO"].dropna().astype(str).str.strip().unique().tolist()
+        if c and c.upper() not in {"NAN", "NONE", "NAT", "<NA>", "NULL"}
+    ]
+
+    # Variable del selector desplegable vinculado a la hoja activa para elegir el registro a editar
+    select_contrato_editar = st.selectbox(
+        "Seleccione el NUM_CONTRATO a editar:",
+        options=[""] + lista_contratos,
+        key=f"select_contrato_ed_{select_hoja}"
+    )
+
     if select_contrato_editar:
-        fila_actual = frame_principal[frame_principal['NUM_CONTRATO'].astype(str) == select_contrato_editar].iloc[0]
+        # Localización de la fila exacta del contrato seleccionado dentro de la hoja activa
+        coincidencias_contrato = frame_principal[
+            frame_principal["NUM_CONTRATO"].astype(str).str.strip() == select_contrato_editar
+        ]
+        if coincidencias_contrato.empty:
+            st.warning("No se encontró el contrato seleccionado en la hoja activa.")
+            return
+        fila_actual = coincidencias_contrato.iloc[0]
         st.subheader(f"Modificando registro: {select_contrato_editar}")
         
         dic_contrato_editar = {}
@@ -332,7 +353,6 @@ def renderizar_formulario_ed():
                 
             dic_contrato_editar["NUM_CUENTA"] = st.text_input("NUM_CUENTA:", value=get_val("NUM_CUENTA"))
 
-        # Contenedor 6: Requerimientos Institucionales
         # Contenedor 6: Requerimientos Institucionales
         cont_requerimientos = st.expander("Requerimientos y Grupos", expanded=False)
         with cont_requerimientos:
